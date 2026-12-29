@@ -1,0 +1,537 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>코리아랩터스 팀게임 스코어보드</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;500;700;900&display=swap">
+<style>
+  :root{
+    --bg:#141414; --panel:#1c1c1c; --panel2:#232323; --line:#2e2e2e;
+    --red:#C8102E; --text:#F4F2EE; --muted:#A8A8A8; --gold:#E8B84B;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:'Noto Sans KR',sans-serif;min-height:100vh}
+  .display{font-family:'Black Han Sans','Noto Sans KR',sans-serif}
+  .topbar{display:flex;align-items:center;justify-content:space-between;padding:18px 24px;border-bottom:3px solid var(--red);position:sticky;top:0;background:var(--bg);z-index:10}
+  .topbar .brand{font-size:15px;letter-spacing:3px;color:var(--red);font-weight:700}
+  .topbar h1{font-size:22px;margin:2px 0 0 0;font-family:'Black Han Sans','Noto Sans KR',sans-serif}
+  .topbar button{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:10px 14px;font-size:14px;font-weight:700;cursor:pointer}
+  .topbar button:active{transform:scale(.96)}
+  .wrap{max-width:900px;margin:0 auto;padding:20px}
+  .screen{display:none}
+  .screen.active{display:block}
+
+  /* home */
+  .mode-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:20px}
+  @media (max-width:560px){.mode-grid{grid-template-columns:1fr}}
+  .mode-card{background:var(--panel);border:2px solid var(--line);border-radius:18px;padding:28px 20px;text-align:center;cursor:pointer}
+  .mode-card:active{transform:scale(.98)}
+  .mode-card .emoji{font-size:44px;margin-bottom:10px}
+  .mode-card h2{font-size:24px;margin:0 0 6px 0;font-family:'Black Han Sans','Noto Sans KR',sans-serif}
+  .mode-card p{color:var(--muted);font-size:14px;margin:0}
+  .link-row{display:flex;justify-content:center;gap:14px;margin-top:26px;flex-wrap:wrap}
+  .link-btn{background:none;border:none;color:var(--muted);font-size:14px;text-decoration:underline;cursor:pointer;padding:6px}
+
+  /* setup */
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px;margin-bottom:16px}
+  .card h3{margin:0 0 14px 0;font-size:16px;color:var(--muted);letter-spacing:1px}
+  .team-input-row{display:flex;gap:12px;margin-bottom:12px;align-items:center}
+  .team-input-row .dot{width:16px;height:16px;border-radius:999px;flex-shrink:0}
+  input[type=text]{background:#111;border:1px solid var(--line);color:var(--text);border-radius:10px;padding:12px 14px;font-size:16px;width:100%;font-family:inherit}
+  .chip-list{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:14px}
+  .chip{background:var(--panel2);border:1px solid var(--line);border-radius:999px;padding:9px 16px;font-size:15px;font-weight:700;display:flex;align-items:center;gap:8px}
+  .chip button{background:none;border:none;color:var(--muted);font-size:16px;cursor:pointer;padding:0;line-height:1}
+  .add-row{display:flex;gap:10px}
+  .big-btn{background:var(--red);color:#fff;border:none;border-radius:14px;padding:18px;font-size:19px;font-weight:900;width:100%;cursor:pointer;font-family:'Black Han Sans','Noto Sans KR',sans-serif;letter-spacing:1px}
+  .big-btn:active{transform:scale(.98)}
+  .small-btn{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:12px 16px;font-size:15px;font-weight:700;cursor:pointer}
+
+  /* scoreboard bar */
+  .scorebar{display:flex;gap:10px;margin-bottom:18px;flex-wrap:wrap}
+  .score-pill{flex:1;min-width:140px;background:var(--panel);border:2px solid var(--line);border-radius:14px;padding:14px 16px;text-align:center}
+  .score-pill .name{font-size:14px;color:var(--muted);font-weight:700;margin-bottom:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .score-pill .num{font-size:34px;font-weight:900;font-family:'Black Han Sans','Noto Sans KR',sans-serif}
+  .score-pill.lead{border-color:var(--red)}
+  .leaderboard{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:6px 16px;margin-bottom:18px}
+  .lb-row{display:flex;align-items:center;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--line)}
+  .lb-row:last-child{border-bottom:none}
+  .lb-row .rank{color:var(--gold);font-weight:900;width:28px}
+  .lb-row .pname{font-weight:700;flex:1}
+  .lb-row .pscore{font-size:20px;font-weight:900;font-family:'Black Han Sans','Noto Sans KR',sans-serif}
+
+  /* category grid */
+  .cat-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
+  @media (max-width:640px){.cat-grid{grid-template-columns:1fr 1fr}}
+  .cat-card{background:var(--panel);border:2px solid var(--line);border-radius:16px;padding:16px 12px;text-align:center;cursor:pointer;position:relative}
+  .cat-card:active{transform:scale(.97)}
+  .cat-card.empty{opacity:.4;cursor:not-allowed}
+  .cat-card .emoji{font-size:30px}
+  .cat-card .name{font-size:15px;font-weight:700;margin-top:6px;line-height:1.25}
+  .cat-card .stars{color:var(--gold);font-size:12px;margin-top:4px;letter-spacing:1px}
+  .cat-card .count{position:absolute;top:8px;right:10px;background:var(--panel2);border-radius:999px;font-size:11px;padding:3px 8px;color:var(--muted);font-weight:700}
+
+  /* question screen */
+  .q-card{background:var(--panel);border:2px solid var(--red);border-radius:18px;padding:26px 22px;margin-bottom:18px}
+  .q-card .cat-tag{color:var(--red);font-weight:900;font-size:14px;letter-spacing:1px;margin-bottom:10px}
+  .q-card .q-text{font-size:21px;font-weight:700;line-height:1.5;white-space:pre-wrap}
+  .q-card .a-text{margin-top:16px;padding-top:16px;border-top:1px dashed var(--line);font-size:19px;color:var(--gold);font-weight:700;white-space:pre-wrap}
+  .scorer-grid{display:grid;gap:12px}
+  .scorer-grid.two{grid-template-columns:1fr 1fr}
+  .scorer-grid.many{grid-template-columns:1fr 1fr}
+  @media (max-width:480px){.scorer-grid.many{grid-template-columns:1fr}}
+  .scorer-btn{background:var(--panel2);border:2px solid var(--line);color:var(--text);border-radius:14px;padding:18px 10px;font-size:17px;font-weight:900;cursor:pointer;font-family:'Black Han Sans','Noto Sans KR',sans-serif}
+  .scorer-btn:active{transform:scale(.97)}
+  .scorer-btn.teamA{border-color:#4C8DFF}
+  .scorer-btn.teamB{border-color:var(--red)}
+  .skip-btn{margin-top:14px;width:100%;background:none;border:1px dashed var(--line);color:var(--muted);border-radius:12px;padding:12px;font-size:14px;cursor:pointer}
+
+  /* question manager */
+  .cat-manage-item{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:12px;cursor:pointer}
+  .cat-manage-item:active{transform:scale(.99)}
+  .cat-manage-item .head{display:flex;justify-content:space-between;align-items:center}
+  .cat-manage-item .head b{font-size:16px}
+  .cat-manage-item .head span{color:var(--muted);font-size:13px}
+  .qa-item{background:#111;border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:10px}
+  .qa-item .qq{font-weight:700;margin-bottom:4px}
+  .qa-item .aa{color:var(--gold);font-size:14px}
+  .qa-item .row{display:flex;justify-content:flex-end;gap:8px;margin-top:8px}
+  textarea{background:#111;border:1px solid var(--line);color:var(--text);border-radius:10px;padding:12px 14px;font-size:15px;width:100%;font-family:inherit;resize:vertical;min-height:52px}
+  label.f-label{font-size:13px;color:var(--muted);display:block;margin:10px 0 6px 0}
+
+  .winner-overlay{position:fixed;inset:0;background:rgba(0,0,0,.88);display:flex;align-items:center;justify-content:center;z-index:50;flex-direction:column;gap:18px;padding:24px;text-align:center}
+  .winner-overlay .big{font-size:48px;font-family:'Black Han Sans','Noto Sans KR',sans-serif;color:var(--red)}
+  .winner-overlay .sub{color:var(--muted);font-size:16px}
+  .hidden{display:none !important}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div>
+    <div class="brand">KOREA RAPTORS</div>
+    <h1 id="pageTitle">팀게임 스코어보드</h1>
+  </div>
+  <button id="homeBtn">🏠 홈</button>
+</div>
+
+<div class="wrap">
+
+  <!-- HOME -->
+  <div class="screen active" id="screen-home">
+    <div class="mode-grid">
+      <div class="mode-card" data-mode="team">
+        <div class="emoji">🤝</div>
+        <h2>팀 모드</h2>
+        <p>두 팀으로 나눠서 대결, 팀별 점수 집계</p>
+      </div>
+      <div class="mode-card" data-mode="solo">
+        <div class="emoji">🧍</div>
+        <h2>개인 모드</h2>
+        <p>참가자 개인별로 플레이, 개인 순위 집계</p>
+      </div>
+    </div>
+    <div class="link-row">
+      <button class="link-btn" id="goManage">📝 카테고리별 퀴즈 등록/관리</button>
+      <button class="link-btn" id="wipeAll">🗑 전체 초기화</button>
+    </div>
+  </div>
+
+  <!-- SETUP: TEAM -->
+  <div class="screen" id="screen-setup-team">
+    <div class="card">
+      <h3>팀 이름 설정</h3>
+      <div class="team-input-row"><span class="dot" style="background:#4C8DFF"></span><input type="text" id="teamAName" placeholder="팀 A 이름"></div>
+      <div class="team-input-row"><span class="dot" style="background:#C8102E"></span><input type="text" id="teamBName" placeholder="팀 B 이름"></div>
+    </div>
+    <button class="big-btn" id="startTeamGame">게임 시작 🎮</button>
+  </div>
+
+  <!-- SETUP: SOLO -->
+  <div class="screen" id="screen-setup-solo">
+    <div class="card">
+      <h3>참가자 명단</h3>
+      <div class="chip-list" id="soloChipList"></div>
+      <div class="add-row">
+        <input type="text" id="soloNameInput" placeholder="이름 입력 후 추가">
+        <button class="small-btn" id="soloAddBtn">+ 추가</button>
+      </div>
+    </div>
+    <button class="big-btn" id="startSoloGame">게임 시작 🎮</button>
+  </div>
+
+  <!-- GAME: TEAM -->
+  <div class="screen" id="screen-game-team">
+    <div class="scorebar" id="teamScoreBar"></div>
+    <div class="cat-grid" id="teamCatGrid"></div>
+  </div>
+
+  <!-- GAME: SOLO -->
+  <div class="screen" id="screen-game-solo">
+    <div class="leaderboard" id="soloLeaderboard"></div>
+    <div class="cat-grid" id="soloCatGrid"></div>
+  </div>
+
+  <!-- QUESTION SCREEN -->
+  <div class="screen" id="screen-question">
+    <div class="q-card">
+      <div class="cat-tag" id="qCatTag"></div>
+      <div class="q-text" id="qText"></div>
+      <div class="a-text hidden" id="qAnswer"></div>
+    </div>
+    <button class="big-btn" id="revealBtn" style="margin-bottom:18px">정답 보기 👀</button>
+    <div class="scorer-grid" id="scorerGrid"></div>
+    <button class="skip-btn" id="skipBtn">무효 / 정답자 없음 (점수 없이 돌아가기)</button>
+  </div>
+
+  <!-- MANAGE CATEGORIES -->
+  <div class="screen" id="screen-manage">
+    <div id="manageCatList"></div>
+  </div>
+
+  <!-- MANAGE ONE CATEGORY -->
+  <div class="screen" id="screen-manage-cat">
+    <div class="card">
+      <h3 id="manageCatTitle"></h3>
+      <label class="f-label">문제</label>
+      <textarea id="newQ" placeholder="문제 내용을 입력하세요"></textarea>
+      <label class="f-label">정답</label>
+      <textarea id="newA" placeholder="정답을 입력하세요"></textarea>
+      <button class="big-btn" id="addQABtn" style="margin-top:14px">+ 문제 추가</button>
+    </div>
+    <div id="qaList"></div>
+  </div>
+
+</div>
+
+<div class="winner-overlay hidden" id="winnerOverlay">
+  <div class="big" id="winnerText"></div>
+  <div class="sub">새 게임을 시작하려면 홈으로 이동하세요</div>
+  <button class="big-btn" id="winnerHomeBtn" style="max-width:280px">홈으로</button>
+</div>
+
+<script>
+const STORAGE_KEY = 'raptorsMtQuiz_v1';
+
+const DEFAULT_CATEGORIES = [
+  {id:'c1', emoji:'🧠', name:'두뇌 퀴즈', stars:5, desc:'숫자 패턴 찾기', questions:[]},
+  {id:'c2', emoji:'👖', name:'지각 5분전', stars:3, desc:'바지 빨리 입기', questions:[]},
+  {id:'c3', emoji:'🎨', name:'내꿈은 피카소', stars:2, desc:'그림으로 말해요', questions:[]},
+  {id:'c4', emoji:'🏈', name:'플래그 좀 하나?', stars:4, desc:'플래그풋볼 인물 퀴즈', questions:[]},
+  {id:'c5', emoji:'🎧', name:'일할때 이어폰낌', stars:1, desc:'노래 2초 듣고 제목 맞추기', questions:[]},
+  {id:'c6', emoji:'🎬', name:'내가 우리팀 아이돌', stars:3, desc:'몸으로 설명해 영화 제목 맞추기', questions:[]},
+  {id:'c7', emoji:'⏱️', name:'인간 시계', stars:4, desc:'폰 타이머 10초 맞추기', questions:[]},
+  {id:'c8', emoji:'💬', name:'탕탕탕!', stars:3, desc:'제시 글자로 끝나는 단어 이어말하기', questions:[]},
+  {id:'c9', emoji:'🕵️', name:'내 이름은 코난', stars:2, desc:'눈 가리고 물건/사람 맞추기', questions:[]},
+];
+
+function loadState(){
+  let raw = localStorage.getItem(STORAGE_KEY);
+  let base = {
+    mode: null,
+    teamA: '팀 A', teamB: '팀 B',
+    teamScore: {A:0, B:0},
+    participants: ['강서린','곽우정','김규민','김정현','김지호','박효진','신민정','안수빈','유은진','이소윤','정연우','황다현'],
+    soloScores: {},
+    categories: JSON.parse(JSON.stringify(DEFAULT_CATEGORIES)),
+    askedQ: {}, // catId -> array of asked indices for current game
+    currentCatId: null,
+    currentQIndex: null,
+    manageCatId: null,
+  };
+  if(!raw) return base;
+  try{
+    let saved = JSON.parse(raw);
+    // merge category question banks forward, keep structure safe
+    return Object.assign(base, saved);
+  }catch(e){ return base; }
+}
+let state = loadState();
+function save(){ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+
+function show(id){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+function titleFor(id){
+  const map = {
+    'screen-home':'모드 선택',
+    'screen-setup-team':'팀 설정',
+    'screen-setup-solo':'참가자 설정',
+    'screen-game-team':(state.teamA||'팀A')+' vs '+(state.teamB||'팀B'),
+    'screen-game-solo':'개인전 진행중',
+    'screen-question':'문제',
+    'screen-manage':'카테고리별 퀴즈 관리',
+    'screen-manage-cat':'문제 관리',
+  };
+  document.getElementById('pageTitle').textContent = map[id] || '팀게임 스코어보드';
+}
+function goto(id){ titleFor(id); show(id); }
+
+document.getElementById('homeBtn').onclick = ()=> goto('screen-home');
+
+// ---------- HOME ----------
+document.querySelectorAll('.mode-card').forEach(card=>{
+  card.onclick = ()=>{
+    const mode = card.dataset.mode;
+    state.mode = mode;
+    save();
+    if(mode==='team'){
+      document.getElementById('teamAName').value = state.teamA;
+      document.getElementById('teamBName').value = state.teamB;
+      goto('screen-setup-team');
+    }else{
+      renderSoloChips();
+      goto('screen-setup-solo');
+    }
+  };
+});
+
+document.getElementById('goManage').onclick = ()=>{ renderManageList(); goto('screen-manage'); };
+document.getElementById('wipeAll').onclick = ()=>{
+  if(confirm('모든 팀/참가자/점수/등록된 문제를 전부 초기화할까요? 되돌릴 수 없어요.')){
+    localStorage.removeItem(STORAGE_KEY);
+    state = loadState();
+    save();
+    goto('screen-home');
+  }
+};
+
+// ---------- SETUP: TEAM ----------
+document.getElementById('startTeamGame').onclick = ()=>{
+  state.teamA = document.getElementById('teamAName').value.trim() || '팀 A';
+  state.teamB = document.getElementById('teamBName').value.trim() || '팀 B';
+  state.teamScore = {A:0, B:0};
+  state.askedQ = {};
+  save();
+  renderTeamGame();
+  goto('screen-game-team');
+};
+
+// ---------- SETUP: SOLO ----------
+function renderSoloChips(){
+  const wrap = document.getElementById('soloChipList');
+  wrap.innerHTML = '';
+  state.participants.forEach((name, i)=>{
+    const chip = document.createElement('div');
+    chip.className = 'chip';
+    chip.innerHTML = `<span>${name}</span>`;
+    const btn = document.createElement('button');
+    btn.textContent = '✕';
+    btn.onclick = ()=>{ state.participants.splice(i,1); save(); renderSoloChips(); };
+    chip.appendChild(btn);
+    wrap.appendChild(chip);
+  });
+}
+document.getElementById('soloAddBtn').onclick = ()=>{
+  const inp = document.getElementById('soloNameInput');
+  const v = inp.value.trim();
+  if(v){ state.participants.push(v); inp.value=''; save(); renderSoloChips(); }
+};
+document.getElementById('soloNameInput').addEventListener('keydown', e=>{
+  if(e.key==='Enter'){ document.getElementById('soloAddBtn').click(); }
+});
+document.getElementById('startSoloGame').onclick = ()=>{
+  if(state.participants.length < 2){ alert('참가자를 2명 이상 등록해주세요!'); return; }
+  state.soloScores = {};
+  state.participants.forEach(p=> state.soloScores[p]=0);
+  state.askedQ = {};
+  save();
+  renderSoloGame();
+  goto('screen-game-solo');
+};
+
+// ---------- TEAM GAME ----------
+function renderTeamScoreBar(){
+  const lead = state.teamScore.A===state.teamScore.B ? '' : (state.teamScore.A>state.teamScore.B?'A':'B');
+  document.getElementById('teamScoreBar').innerHTML = `
+    <div class="score-pill ${lead==='A'?'lead':''}"><div class="name">${escapeHtml(state.teamA)}</div><div class="num">${state.teamScore.A}</div></div>
+    <div class="score-pill ${lead==='B'?'lead':''}"><div class="name">${escapeHtml(state.teamB)}</div><div class="num">${state.teamScore.B}</div></div>
+  `;
+}
+function remainingCount(cat){
+  const asked = state.askedQ[cat.id] || [];
+  return cat.questions.length - asked.length;
+}
+function renderTeamGame(){
+  renderTeamScoreBar();
+  const grid = document.getElementById('teamCatGrid');
+  grid.innerHTML = '';
+  state.categories.forEach(cat=>{
+    const rem = remainingCount(cat);
+    const card = document.createElement('div');
+    card.className = 'cat-card' + (rem<=0 ? ' empty' : '');
+    card.innerHTML = `
+      <div class="count">${rem<=0 ? '완료' : rem+'문제'}</div>
+      <div class="emoji">${cat.emoji}</div>
+      <div class="name">${escapeHtml(cat.name)}</div>
+      <div class="stars">${'★'.repeat(cat.stars)}${'☆'.repeat(5-cat.stars)}</div>
+    `;
+    if(rem>0){ card.onclick = ()=> openQuestion(cat.id, 'team'); }
+    grid.appendChild(card);
+  });
+}
+
+// ---------- SOLO GAME ----------
+function renderSoloLeaderboard(){
+  const sorted = Object.entries(state.soloScores).sort((a,b)=> b[1]-a[1]);
+  const wrap = document.getElementById('soloLeaderboard');
+  wrap.innerHTML = sorted.map((entry,i)=>`
+    <div class="lb-row"><span class="rank">${i+1}</span><span class="pname">${escapeHtml(entry[0])}</span><span class="pscore">${entry[1]}</span></div>
+  `).join('');
+}
+function renderSoloGame(){
+  renderSoloLeaderboard();
+  const grid = document.getElementById('soloCatGrid');
+  grid.innerHTML = '';
+  state.categories.forEach(cat=>{
+    const rem = remainingCount(cat);
+    const card = document.createElement('div');
+    card.className = 'cat-card' + (rem<=0 ? ' empty' : '');
+    card.innerHTML = `
+      <div class="count">${rem<=0 ? '완료' : rem+'문제'}</div>
+      <div class="emoji">${cat.emoji}</div>
+      <div class="name">${escapeHtml(cat.name)}</div>
+      <div class="stars">${'★'.repeat(cat.stars)}${'☆'.repeat(5-cat.stars)}</div>
+    `;
+    if(rem>0){ card.onclick = ()=> openQuestion(cat.id, 'solo'); }
+    grid.appendChild(card);
+  });
+}
+
+// ---------- QUESTION SCREEN ----------
+let questionCtx = null; // {catId, mode, qIndex}
+function openQuestion(catId, mode){
+  const cat = state.categories.find(c=>c.id===catId);
+  const asked = state.askedQ[catId] || [];
+  const available = cat.questions.map((q,i)=>i).filter(i=> !asked.includes(i));
+  if(available.length===0){ alert('이 카테고리는 등록된 문제를 모두 사용했어요.'); return; }
+  const qIndex = available[Math.floor(Math.random()*available.length)];
+  questionCtx = {catId, mode, qIndex};
+  document.getElementById('qCatTag').textContent = cat.emoji+' '+cat.name+'  ·  '+'★'.repeat(cat.stars);
+  document.getElementById('qText').textContent = cat.questions[qIndex].q;
+  const aEl = document.getElementById('qAnswer');
+  aEl.textContent = '정답: ' + cat.questions[qIndex].a;
+  aEl.classList.add('hidden');
+  document.getElementById('revealBtn').classList.remove('hidden');
+  document.getElementById('revealBtn').textContent = '정답 보기 👀';
+
+  const scorerGrid = document.getElementById('scorerGrid');
+  scorerGrid.innerHTML = '';
+  if(mode==='team'){
+    scorerGrid.className = 'scorer-grid two';
+    const btnA = document.createElement('button');
+    btnA.className = 'scorer-btn teamA';
+    btnA.textContent = escapeHtml(state.teamA)+' 정답! 🙌';
+    btnA.onclick = ()=> scorePoint('A');
+    const btnB = document.createElement('button');
+    btnB.className = 'scorer-btn teamB';
+    btnB.textContent = escapeHtml(state.teamB)+' 정답! 🙌';
+    btnB.onclick = ()=> scorePoint('B');
+    scorerGrid.appendChild(btnA);
+    scorerGrid.appendChild(btnB);
+  }else{
+    scorerGrid.className = 'scorer-grid many';
+    state.participants.forEach(name=>{
+      const btn = document.createElement('button');
+      btn.className = 'scorer-btn';
+      btn.textContent = name;
+      btn.onclick = ()=> scorePoint(name);
+      scorerGrid.appendChild(btn);
+    });
+  }
+  goto('screen-question');
+}
+document.getElementById('revealBtn').onclick = ()=>{
+  document.getElementById('qAnswer').classList.remove('hidden');
+};
+function markAsked(){
+  const {catId, qIndex} = questionCtx;
+  if(!state.askedQ[catId]) state.askedQ[catId] = [];
+  state.askedQ[catId].push(qIndex);
+}
+function scorePoint(who){
+  markAsked();
+  if(questionCtx.mode==='team'){
+    state.teamScore[who] += 1;
+  }else{
+    state.soloScores[who] = (state.soloScores[who]||0) + 1;
+  }
+  save();
+  backToGameScreen();
+}
+document.getElementById('skipBtn').onclick = ()=>{
+  markAsked();
+  save();
+  backToGameScreen();
+};
+function backToGameScreen(){
+  if(questionCtx.mode==='team'){
+    renderTeamGame();
+    goto('screen-game-team');
+  }else{
+    renderSoloGame();
+    goto('screen-game-solo');
+  }
+}
+
+// ---------- MANAGE CATEGORIES ----------
+function renderManageList(){
+  const wrap = document.getElementById('manageCatList');
+  wrap.innerHTML = '';
+  state.categories.forEach(cat=>{
+    const item = document.createElement('div');
+    item.className = 'cat-manage-item';
+    item.innerHTML = `<div class="head"><b>${cat.emoji} ${escapeHtml(cat.name)}</b><span>${cat.questions.length}문제 등록됨</span></div>
+      <div style="color:var(--muted);font-size:13px;margin-top:4px">${escapeHtml(cat.desc)} · ${'★'.repeat(cat.stars)}</div>`;
+    item.onclick = ()=>{ state.manageCatId = cat.id; save(); renderManageCat(); goto('screen-manage-cat'); };
+    wrap.appendChild(item);
+  });
+}
+function renderManageCat(){
+  const cat = state.categories.find(c=>c.id===state.manageCatId);
+  document.getElementById('manageCatTitle').textContent = cat.emoji+' '+cat.name+' 문제 관리';
+  document.getElementById('newQ').value='';
+  document.getElementById('newA').value='';
+  renderQAList();
+}
+function renderQAList(){
+  const cat = state.categories.find(c=>c.id===state.manageCatId);
+  const wrap = document.getElementById('qaList');
+  wrap.innerHTML = '';
+  cat.questions.forEach((qa, i)=>{
+    const item = document.createElement('div');
+    item.className = 'qa-item';
+    item.innerHTML = `<div class="qq">Q${i+1}. ${escapeHtml(qa.q)}</div><div class="aa">정답: ${escapeHtml(qa.a)}</div>`;
+    const row = document.createElement('div');
+    row.className = 'row';
+    const delBtn = document.createElement('button');
+    delBtn.className = 'small-btn';
+    delBtn.textContent = '삭제';
+    delBtn.onclick = ()=>{ cat.questions.splice(i,1); save(); renderQAList(); };
+    row.appendChild(delBtn);
+    item.appendChild(row);
+    wrap.appendChild(item);
+  });
+}
+document.getElementById('addQABtn').onclick = ()=>{
+  const q = document.getElementById('newQ').value.trim();
+  const a = document.getElementById('newA').value.trim();
+  if(!q || !a){ alert('문제와 정답을 모두 입력해주세요.'); return; }
+  const cat = state.categories.find(c=>c.id===state.manageCatId);
+  cat.questions.push({q,a});
+  save();
+  document.getElementById('newQ').value='';
+  document.getElementById('newA').value='';
+  renderQAList();
+};
+
+function escapeHtml(str){
+  return String(str).replace(/[&<>"']/g, m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+}
+
+// init
+goto('screen-home');
+</script>
+</body>
+</html>
