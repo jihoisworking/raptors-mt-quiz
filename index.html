@@ -21,6 +21,9 @@
   .wrap{max-width:900px;margin:0 auto;padding:20px}
   .screen{display:none}
   .screen.active{display:block}
+  #screen-question.active, #screen-speed.active, #screen-timer.active{
+    display:flex;flex-direction:column;justify-content:center;min-height:calc(100vh - 130px)
+  }
 
   /* home */
   .mode-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:20px}
@@ -72,11 +75,11 @@
   .cat-card .count{position:absolute;top:8px;right:10px;background:var(--panel2);border-radius:999px;font-size:11px;padding:3px 8px;color:var(--muted);font-weight:700}
 
   /* question screen */
-  .q-card{background:var(--panel);border:2px solid var(--red);border-radius:18px;padding:26px 22px;margin-bottom:18px}
-  .q-card .cat-tag{color:var(--red);font-weight:900;font-size:14px;letter-spacing:1px;margin-bottom:10px}
-  .q-card .q-text{font-size:21px;font-weight:700;line-height:1.5;white-space:pre-wrap}
-  .q-card .q-text.big-text{font-size:32px;line-height:1.6;font-weight:900}
-  .q-card .a-text{margin-top:16px;padding-top:16px;border-top:1px dashed var(--line);font-size:19px;color:var(--gold);font-weight:700;white-space:pre-wrap}
+  .q-card{background:var(--panel);border:2px solid var(--red);border-radius:18px;padding:40px 26px;margin-bottom:22px;text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:36vh}
+  .q-card .cat-tag{color:var(--red);font-weight:900;font-size:clamp(14px,2vw,18px);letter-spacing:1px;margin-bottom:18px}
+  .q-card .q-text{font-size:clamp(26px,5.5vw,38px);font-weight:900;line-height:1.5;white-space:pre-wrap}
+  .q-card .q-text.big-text{font-size:clamp(34px,7vw,52px);line-height:1.5;font-weight:900}
+  .q-card .a-text{margin-top:22px;padding-top:22px;border-top:1px dashed var(--line);font-size:clamp(20px,3.5vw,28px);color:var(--gold);font-weight:700;white-space:pre-wrap;width:100%}
   .scorer-grid{display:grid;gap:12px}
   .scorer-grid.two{grid-template-columns:1fr 1fr}
   .scorer-grid.many{grid-template-columns:1fr 1fr}
@@ -100,17 +103,17 @@
   textarea{background:#111;border:1px solid var(--line);color:var(--text);border-radius:10px;padding:12px 14px;font-size:15px;width:100%;font-family:inherit;resize:vertical;min-height:52px}
   label.f-label{font-size:13px;color:var(--muted);display:block;margin:10px 0 6px 0}
 
-  .speed-photo-wrap{background:var(--panel);border:2px solid var(--red);border-radius:18px;padding:14px;margin-bottom:18px;text-align:center}
-  .speed-photo-wrap img{max-width:100%;max-height:380px;border-radius:12px}
-  .speed-timer{text-align:center;margin-bottom:10px;font-size:22px;font-weight:900;color:var(--gold);font-family:'Black Han Sans','Noto Sans KR',sans-serif}
-  .speed-turn-label{text-align:center;margin-bottom:16px;font-size:17px;font-weight:700}
+  .speed-photo-wrap{background:var(--panel);border:2px solid var(--red);border-radius:18px;padding:14px;margin-bottom:18px;text-align:center;min-height:30vh;display:flex;align-items:center;justify-content:center}
+  .speed-photo-wrap img{max-width:100%;max-height:50vh;border-radius:12px}
+  .speed-timer{text-align:center;margin-bottom:10px;font-size:clamp(24px,4vw,30px);font-weight:900;color:var(--gold);font-family:'Black Han Sans','Noto Sans KR',sans-serif}
+  .speed-turn-label{text-align:center;margin-bottom:16px;font-size:clamp(16px,2.5vw,20px);font-weight:700}
   .peek-btn{width:100%;background:none;border:1px dashed var(--line);color:var(--muted);border-radius:12px;padding:10px;font-size:13px;cursor:pointer;margin-top:8px}
 
-  .timer-wrap{background:var(--panel);border:2px solid var(--red);border-radius:18px;padding:40px 14px;margin-bottom:18px;text-align:center;min-height:180px;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:10px}
-  .timer-pulse{font-size:60px;animation:timerpulse 1s ease-in-out infinite}
+  .timer-wrap{background:var(--panel);border:2px solid var(--red);border-radius:18px;padding:40px 14px;margin-bottom:18px;text-align:center;min-height:30vh;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:10px}
+  .timer-pulse{font-size:clamp(60px,12vw,100px);animation:timerpulse 1s ease-in-out infinite}
   @keyframes timerpulse{0%,100%{opacity:.4;transform:scale(1)}50%{opacity:1;transform:scale(1.15)}}
   .timer-hint{color:var(--muted);font-size:13px;margin-top:6px}
-  .timer-result-num{font-size:44px;font-weight:900;font-family:'Black Han Sans','Noto Sans KR',sans-serif;color:var(--gold)}
+  .timer-result-num{font-size:clamp(44px,8vw,64px);font-weight:900;font-family:'Black Han Sans','Noto Sans KR',sans-serif;color:var(--gold)}
   .timer-diff{font-size:16px;color:var(--muted);margin-top:4px}
 
   .winner-overlay{position:fixed;inset:0;background:rgba(0,0,0,.88);display:flex;align-items:center;justify-content:center;z-index:50;flex-direction:column;gap:18px;padding:24px;text-align:center}
@@ -646,7 +649,7 @@ function renderSpeedPlaying(){
   const turnLabel = speedCtx.turn==='solo' ? speedCtx.soloPlayer : (speedCtx.turn==='A' ? state.teamA : state.teamB);
   const promptHtml = photo.img
     ? `<div class="speed-photo-wrap"><img src="${photo.img}" alt="사진"></div>`
-    : `<div class="speed-photo-wrap"><div style="font-size:30px;font-weight:900;font-family:'Black Han Sans','Noto Sans KR',sans-serif;padding:30px 10px">${escapeHtml(photo.text||'')}</div></div>`;
+    : `<div class="speed-photo-wrap"><div style="font-size:clamp(34px,8vw,56px);font-weight:900;font-family:'Black Han Sans','Noto Sans KR',sans-serif;padding:10px">${escapeHtml(photo.text||'')}</div></div>`;
   speedContent().innerHTML = `
     <div class="speed-timer" id="speedTimer">⏱️ ${speedCtx.timeLeft}초</div>
     <div class="speed-turn-label">${escapeHtml(turnLabel)} · 맞힌 개수: <span id="speedCount">${speedCtx.roundCorrect}</span></div>
