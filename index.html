@@ -267,7 +267,7 @@ const DEFAULT_CATEGORIES = [
     {q:'산타클로스', a:'산타클로스'},
     {q:'고속도로 휴게소', a:'고속도로 휴게소'},
   ]},
-  {id:'c4', emoji:'🏈', name:'플래그 좀 하나?', stars:4, desc:'플래그풋볼 인물 퀴즈 (팀 전체, 30초 스피드 라운드)', mode:'speed', questions:[], photos:[
+  {id:'c4', emoji:'🏈', name:'플래그 좀 하나?', stars:4, desc:'플래그풋볼 인물 퀴즈 (두 팀 동시 진행, 30초 동안 먼저 맞춘 팀에 점수)', mode:'speed', simultaneous:true, questions:[], photos:[
     {img:'images/flag/01.png', name:''},
     {img:'images/flag/02.webp', name:''},
     {img:'images/flag/03.jpg', name:''},
@@ -577,9 +577,82 @@ function openSpeedRound(catId, mode){
   const available = shuffle(cat.photos.map((p,i)=>i).filter(i=>!asked.includes(i)));
   if(available.length===0){ alert('이 카테고리는 등록된 사진을 모두 사용했어요.'); return; }
   speedCtx = {catId, mode, available, usedThisRound:[], teamACount:0, teamBCount:0, roundCorrect:0, timeLeft:30, timerHandle:null, turn:null, soloPlayer:null};
-  if(mode==='team'){ renderSpeedReadyTeam('A'); }
+  if(mode==='team' && cat.simultaneous){ renderSpeedSimulReady(); }
+  else if(mode==='team'){ renderSpeedReadyTeam('A'); }
   else{ renderSpeedPlayerPick(); }
   goto('screen-speed');
+}
+function renderSpeedSimulReady(){
+  const cat = state.categories.find(c=>c.id===speedCtx.catId);
+  const dur = cat.duration || 30;
+  speedContent().innerHTML = `
+    <div class="q-card" style="text-align:center">
+      <div class="cat-tag">${cat.emoji} ${escapeHtml(cat.name)} · 스피드 라운드</div>
+      <div class="q-text">${escapeHtml(state.teamA)} vs ${escapeHtml(state.teamB)}<br>${dur}초 동안 두 팀 다 같이 보면서, 먼저 외친 팀을 골라주세요</div>
+    </div>
+    <button class="big-btn" id="speedStartBtn">시작! ⏱️</button>
+  `;
+  document.getElementById('speedStartBtn').onclick = startSpeedSimulTimer;
+}
+function startSpeedSimulTimer(){
+  const cat = state.categories.find(c=>c.id===speedCtx.catId);
+  speedCtx.timeLeft = cat.duration || 30;
+  speedCtx.teamACount = 0;
+  speedCtx.teamBCount = 0;
+  nextSpeedSimulPhoto();
+  speedCtx.timerHandle = setInterval(()=>{
+    speedCtx.timeLeft--;
+    const t = document.getElementById('speedTimer');
+    if(t) t.textContent = '⏱️ '+speedCtx.timeLeft+'초';
+    if(speedCtx.timeLeft<=0){ endSpeedSimulRound(); }
+  }, 1000);
+}
+function nextSpeedSimulPhoto(){
+  if(speedCtx.available.length===0){ endSpeedSimulRound(); return; }
+  speedCtx.currentPhotoIdx = speedCtx.available.shift();
+  renderSpeedSimulPlaying();
+}
+function renderSpeedSimulPlaying(){
+  const cat = state.categories.find(c=>c.id===speedCtx.catId);
+  const photo = cat.photos[speedCtx.currentPhotoIdx];
+  const promptHtml = photo.img
+    ? `<div class="speed-photo-wrap"><img src="${photo.img}" alt="사진"></div>`
+    : `<div class="speed-photo-wrap"><div style="font-size:clamp(34px,8vw,56px);font-weight:900;font-family:'Black Han Sans','Noto Sans KR',sans-serif;padding:10px">${escapeHtml(photo.text||'')}</div></div>`;
+  speedContent().innerHTML = `
+    <div class="speed-timer" id="speedTimer">⏱️ ${speedCtx.timeLeft}초</div>
+    <div class="speed-turn-label">${escapeHtml(state.teamA)} ${speedCtx.teamACount} : ${speedCtx.teamBCount} ${escapeHtml(state.teamB)}</div>
+    ${promptHtml}
+    <div class="scorer-grid two">
+      <button class="scorer-btn teamA" id="speedSimulA">${escapeHtml(state.teamA)} 정답! 🙌</button>
+      <button class="scorer-btn teamB" id="speedSimulB">${escapeHtml(state.teamB)} 정답! 🙌</button>
+    </div>
+    <button class="skip-btn" id="speedSimulSkip">무효 / 아무도 못 맞힘 (스킵)</button>
+    ${photo.name ? `<button class="peek-btn" id="speedPeekBtn">진행자용 정답 보기 👀</button><div class="a-text hidden" id="speedPeekAnswer" style="text-align:center;margin-top:8px">정답: ${escapeHtml(photo.name)}</div>` : ''}
+  `;
+  document.getElementById('speedSimulA').onclick = ()=>{
+    speedCtx.teamACount++;
+    speedCtx.usedThisRound.push(speedCtx.currentPhotoIdx);
+    nextSpeedSimulPhoto();
+  };
+  document.getElementById('speedSimulB').onclick = ()=>{
+    speedCtx.teamBCount++;
+    speedCtx.usedThisRound.push(speedCtx.currentPhotoIdx);
+    nextSpeedSimulPhoto();
+  };
+  document.getElementById('speedSimulSkip').onclick = ()=>{
+    speedCtx.usedThisRound.push(speedCtx.currentPhotoIdx);
+    nextSpeedSimulPhoto();
+  };
+  const peekBtn = document.getElementById('speedPeekBtn');
+  if(peekBtn){ peekBtn.onclick = ()=> document.getElementById('speedPeekAnswer').classList.remove('hidden'); }
+}
+function endSpeedSimulRound(){
+  if(speedCtx.timerHandle){ clearInterval(speedCtx.timerHandle); speedCtx.timerHandle=null; }
+  if(!state.askedQ[speedCtx.catId]) state.askedQ[speedCtx.catId] = [];
+  state.askedQ[speedCtx.catId].push(...speedCtx.usedThisRound);
+  speedCtx.usedThisRound = [];
+  save();
+  renderSpeedResultTeam();
 }
 function speedContent(){ return document.getElementById('speedContent'); }
 function renderSpeedReadyTeam(teamKey){
