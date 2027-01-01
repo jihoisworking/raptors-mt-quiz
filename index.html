@@ -273,7 +273,14 @@ const DEFAULT_CATEGORIES = [
     {img:'images/flag/19.jpg', name:''},
   ]},
   {id:'c5', emoji:'🎧', name:'일할때 이어폰낌', stars:1, desc:'노래 2초 듣고 제목 맞추기', questions:[]},
-  {id:'c6', emoji:'🎬', name:'내가 우리팀 아이돌', stars:3, desc:'몸으로 설명해 영화 제목 맞추기', questions:[]},
+  {id:'c6', emoji:'🎬', name:'내가 우리팀 아이돌', stars:3, desc:'몸으로 설명해 영화 제목 맞추기 (팀 전체, 60초 스피드 라운드)', mode:'speed', duration:60, questions:[], photos:[
+    {text:'기생충'}, {text:'명량'}, {text:'신과함께'}, {text:'베테랑'},
+    {text:'극한직업'}, {text:'암살'}, {text:'부산행'}, {text:'택시운전사'},
+    {text:'국제시장'}, {text:'써니'}, {text:'광해, 왕이 된 남자'}, {text:'완벽한 타인'},
+    {text:'타이타닉'}, {text:'어벤져스'}, {text:'겨울왕국'}, {text:'라이온 킹'},
+    {text:'해리포터'}, {text:'쥬라기공원'}, {text:'스파이더맨'}, {text:'토이스토리'},
+    {text:'인터스텔라'}, {text:'아바타'}, {text:'반지의 제왕'}, {text:'조스'},
+  ]},
   {id:'c7', emoji:'⏱️', name:'인간 시계', stars:4, desc:'폰 타이머 10초 맞추기', questions:[]},
   {id:'c8', emoji:'💬', name:'탕탕탕!', stars:3, desc:'제시 글자로 끝나는 단어 이어말하기', questions:[]},
   {id:'c9', emoji:'🕵️', name:'내 이름은 코난', stars:2, desc:'눈 가리고 물건/사람 맞추기', questions:[]},
@@ -551,20 +558,23 @@ function openSpeedRound(catId, mode){
 function speedContent(){ return document.getElementById('speedContent'); }
 function renderSpeedReadyTeam(teamKey){
   speedCtx.turn = teamKey;
+  const cat = state.categories.find(c=>c.id===speedCtx.catId);
+  const dur = cat.duration || 30;
   const teamName = teamKey==='A' ? state.teamA : state.teamB;
   speedContent().innerHTML = `
     <div class="q-card" style="text-align:center">
-      <div class="cat-tag">🏈 플래그 좀 하나? · 스피드 라운드</div>
-      <div class="q-text">${escapeHtml(teamName)} 차례!<br>30초 동안 사진 속 인물을 최대한 많이 맞혀보세요</div>
+      <div class="cat-tag">${cat.emoji} ${escapeHtml(cat.name)} · 스피드 라운드</div>
+      <div class="q-text">${escapeHtml(teamName)} 차례!<br>${dur}초 동안 최대한 많이 맞혀보세요</div>
     </div>
     <button class="big-btn" id="speedStartBtn">시작! ⏱️</button>
   `;
   document.getElementById('speedStartBtn').onclick = startSpeedTimer;
 }
 function renderSpeedPlayerPick(){
+  const cat = state.categories.find(c=>c.id===speedCtx.catId);
   speedContent().innerHTML = `
     <div class="q-card" style="text-align:center">
-      <div class="cat-tag">🏈 플래그 좀 하나? · 스피드 라운드</div>
+      <div class="cat-tag">${cat.emoji} ${escapeHtml(cat.name)} · 스피드 라운드</div>
       <div class="q-text">누가 도전하나요?</div>
     </div>
     <div class="scorer-grid many" id="speedPlayerGrid"></div>
@@ -579,17 +589,20 @@ function renderSpeedPlayerPick(){
   });
 }
 function renderSpeedReadySolo(){
+  const cat = state.categories.find(c=>c.id===speedCtx.catId);
+  const dur = cat.duration || 30;
   speedContent().innerHTML = `
     <div class="q-card" style="text-align:center">
-      <div class="cat-tag">🏈 ${escapeHtml(speedCtx.soloPlayer)} 차례</div>
-      <div class="q-text">30초 동안 사진 속 인물을 최대한 많이 맞혀보세요</div>
+      <div class="cat-tag">${cat.emoji} ${escapeHtml(speedCtx.soloPlayer)} 차례</div>
+      <div class="q-text">${dur}초 동안 최대한 많이 맞혀보세요</div>
     </div>
     <button class="big-btn" id="speedStartBtn">시작! ⏱️</button>
   `;
   document.getElementById('speedStartBtn').onclick = startSpeedTimer;
 }
 function startSpeedTimer(){
-  speedCtx.timeLeft = 30;
+  const cat = state.categories.find(c=>c.id===speedCtx.catId);
+  speedCtx.timeLeft = cat.duration || 30;
   speedCtx.roundCorrect = 0;
   nextSpeedPhoto();
   speedCtx.timerHandle = setInterval(()=>{
@@ -608,10 +621,13 @@ function renderSpeedPlaying(){
   const cat = state.categories.find(c=>c.id===speedCtx.catId);
   const photo = cat.photos[speedCtx.currentPhotoIdx];
   const turnLabel = speedCtx.turn==='solo' ? speedCtx.soloPlayer : (speedCtx.turn==='A' ? state.teamA : state.teamB);
+  const promptHtml = photo.img
+    ? `<div class="speed-photo-wrap"><img src="${photo.img}" alt="사진"></div>`
+    : `<div class="speed-photo-wrap"><div style="font-size:30px;font-weight:900;font-family:'Black Han Sans','Noto Sans KR',sans-serif;padding:30px 10px">${escapeHtml(photo.text||'')}</div></div>`;
   speedContent().innerHTML = `
     <div class="speed-timer" id="speedTimer">⏱️ ${speedCtx.timeLeft}초</div>
     <div class="speed-turn-label">${escapeHtml(turnLabel)} · 맞힌 개수: <span id="speedCount">${speedCtx.roundCorrect}</span></div>
-    <div class="speed-photo-wrap"><img src="${photo.img}" alt="인물 사진"></div>
+    ${promptHtml}
     <div class="scorer-grid two">
       <button class="scorer-btn teamA" id="speedCorrectBtn">정답! ✅</button>
       <button class="scorer-btn teamB" id="speedSkipBtn">스킵 ➡️</button>
@@ -646,12 +662,13 @@ function endSpeedTurn(){
   }
 }
 function renderSpeedResultTeam(){
+  const cat = state.categories.find(c=>c.id===speedCtx.catId);
   let winner = null;
   if(speedCtx.teamACount > speedCtx.teamBCount) winner='A';
   else if(speedCtx.teamBCount > speedCtx.teamACount) winner='B';
   speedContent().innerHTML = `
     <div class="q-card" style="text-align:center">
-      <div class="cat-tag">🏈 결과</div>
+      <div class="cat-tag">${cat.emoji} 결과</div>
       <div class="q-text">${escapeHtml(state.teamA)}: ${speedCtx.teamACount}개<br>${escapeHtml(state.teamB)}: ${speedCtx.teamBCount}개</div>
       ${winner ? `<div class="a-text">🎉 ${escapeHtml(winner==='A'?state.teamA:state.teamB)} 승리!</div>` : `<div class="a-text">무승부! 직접 판정해주세요</div>`}
     </div>
@@ -672,9 +689,10 @@ function renderSpeedResultTeam(){
   }
 }
 function renderSpeedResultSolo(){
+  const cat = state.categories.find(c=>c.id===speedCtx.catId);
   speedContent().innerHTML = `
     <div class="q-card" style="text-align:center">
-      <div class="cat-tag">🏈 결과</div>
+      <div class="cat-tag">${cat.emoji} 결과</div>
       <div class="q-text">${escapeHtml(speedCtx.soloPlayer)}: ${speedCtx.roundCorrect}개 맞힘!<br>점수에 반영됐어요</div>
     </div>
     <button class="big-btn" id="speedDoneBtn">돌아가기</button>
