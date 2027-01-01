@@ -75,6 +75,7 @@
   .q-card{background:var(--panel);border:2px solid var(--red);border-radius:18px;padding:26px 22px;margin-bottom:18px}
   .q-card .cat-tag{color:var(--red);font-weight:900;font-size:14px;letter-spacing:1px;margin-bottom:10px}
   .q-card .q-text{font-size:21px;font-weight:700;line-height:1.5;white-space:pre-wrap}
+  .q-card .q-text.big-text{font-size:32px;line-height:1.6;font-weight:900}
   .q-card .a-text{margin-top:16px;padding-top:16px;border-top:1px dashed var(--line);font-size:19px;color:var(--gold);font-weight:700;white-space:pre-wrap}
   .scorer-grid{display:grid;gap:12px}
   .scorer-grid.two{grid-template-columns:1fr 1fr}
@@ -493,7 +494,9 @@ function openQuestion(catId, mode){
   const qIndex = available[Math.floor(Math.random()*available.length)];
   questionCtx = {catId, mode, qIndex};
   document.getElementById('qCatTag').textContent = cat.emoji+' '+cat.name+'  ·  '+'★'.repeat(cat.stars);
-  document.getElementById('qText').textContent = cat.questions[qIndex].q;
+  const qTextEl = document.getElementById('qText');
+  qTextEl.textContent = cat.questions[qIndex].q;
+  qTextEl.classList.toggle('big-text', cat.id==='c1');
   const aEl = document.getElementById('qAnswer');
   aEl.textContent = '정답: ' + cat.questions[qIndex].a;
   aEl.classList.add('hidden');
