@@ -105,6 +105,13 @@
   .speed-turn-label{text-align:center;margin-bottom:16px;font-size:17px;font-weight:700}
   .peek-btn{width:100%;background:none;border:1px dashed var(--line);color:var(--muted);border-radius:12px;padding:10px;font-size:13px;cursor:pointer;margin-top:8px}
 
+  .timer-wrap{background:var(--panel);border:2px solid var(--red);border-radius:18px;padding:40px 14px;margin-bottom:18px;text-align:center;min-height:180px;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:10px}
+  .timer-pulse{font-size:60px;animation:timerpulse 1s ease-in-out infinite}
+  @keyframes timerpulse{0%,100%{opacity:.4;transform:scale(1)}50%{opacity:1;transform:scale(1.15)}}
+  .timer-hint{color:var(--muted);font-size:13px;margin-top:6px}
+  .timer-result-num{font-size:44px;font-weight:900;font-family:'Black Han Sans','Noto Sans KR',sans-serif;color:var(--gold)}
+  .timer-diff{font-size:16px;color:var(--muted);margin-top:4px}
+
   .winner-overlay{position:fixed;inset:0;background:rgba(0,0,0,.88);display:flex;align-items:center;justify-content:center;z-index:50;flex-direction:column;gap:18px;padding:24px;text-align:center}
   .winner-overlay .big{font-size:48px;font-family:'Black Han Sans','Noto Sans KR',sans-serif;color:var(--red)}
   .winner-overlay .sub{color:var(--muted);font-size:16px}
@@ -195,6 +202,11 @@
     <div id="speedContent"></div>
   </div>
 
+  <!-- TIMER GAME (10-second precision stop) -->
+  <div class="screen" id="screen-timer">
+    <div id="timerContent"></div>
+  </div>
+
   <!-- MANAGE CATEGORIES -->
   <div class="screen" id="screen-manage">
     <div id="manageCatList"></div>
@@ -282,7 +294,7 @@ const DEFAULT_CATEGORIES = [
     {text:'해리포터'}, {text:'쥬라기공원'}, {text:'스파이더맨'}, {text:'토이스토리'},
     {text:'반지의 제왕'}, {text:'조스'},
   ]},
-  {id:'c7', emoji:'⏱️', name:'인간 시계', stars:4, desc:'폰 타이머 10초 맞추기', questions:[]},
+  {id:'c7', emoji:'⏱️', name:'인간 시계', stars:4, desc:'화면 숫자 안 보고 감으로 10초에 맞춰 멈추기 (대표자 1인, 팀당 1회 시도)', mode:'timer', target:10, questions:[]},
   {id:'c8', emoji:'💬', name:'탕탕탕!', stars:3, desc:'제시 글자로 끝나는 단어 이어말하기', questions:[]},
   {id:'c9', emoji:'🕵️', name:'내 이름은 코난', stars:2, desc:'눈 가리고 물건/사람 맞추기', questions:[]},
 ];
@@ -324,6 +336,7 @@ function titleFor(id){
     'screen-game-solo':'개인전 진행중',
     'screen-question':'문제',
     'screen-speed':'스피드 라운드',
+    'screen-timer':'인간 시계',
     'screen-manage':'카테고리별 퀴즈 관리',
     'screen-manage-cat':'문제 관리',
     'screen-manage-photos':'사진 정답 관리',
@@ -414,9 +427,15 @@ function renderTeamScoreBar(){
   `;
 }
 function remainingCount(cat){
+  if(cat.mode==='timer') return Infinity;
   const asked = state.askedQ[cat.id] || [];
   const total = cat.mode==='speed' ? (cat.photos ? cat.photos.length : 0) : cat.questions.length;
   return total - asked.length;
+}
+function catCountLabel(cat, rem){
+  if(cat.mode==='timer') return '도전!';
+  if(rem<=0) return '완료';
+  return rem + (cat.mode==='speed' ? '장' : '문제');
 }
 function renderTeamGame(){
   renderTeamScoreBar();
@@ -427,12 +446,12 @@ function renderTeamGame(){
     const card = document.createElement('div');
     card.className = 'cat-card' + (rem<=0 ? ' empty' : '');
     card.innerHTML = `
-      <div class="count">${rem<=0 ? '완료' : rem+(cat.mode==='speed'?'장':'문제')}</div>
+      <div class="count">${catCountLabel(cat, rem)}</div>
       <div class="emoji">${cat.emoji}</div>
       <div class="name">${escapeHtml(cat.name)}</div>
       <div class="stars">${'★'.repeat(cat.stars)}${'☆'.repeat(5-cat.stars)}</div>
     `;
-    if(rem>0){ card.onclick = ()=> cat.mode==='speed' ? openSpeedRound(cat.id, 'team') : openQuestion(cat.id, 'team'); }
+    if(rem>0){ card.onclick = ()=> cat.mode==='timer' ? openTimerGame(cat.id, 'team') : (cat.mode==='speed' ? openSpeedRound(cat.id, 'team') : openQuestion(cat.id, 'team')); }
     grid.appendChild(card);
   });
 }
@@ -454,12 +473,12 @@ function renderSoloGame(){
     const card = document.createElement('div');
     card.className = 'cat-card' + (rem<=0 ? ' empty' : '');
     card.innerHTML = `
-      <div class="count">${rem<=0 ? '완료' : rem+(cat.mode==='speed'?'장':'문제')}</div>
+      <div class="count">${catCountLabel(cat, rem)}</div>
       <div class="emoji">${cat.emoji}</div>
       <div class="name">${escapeHtml(cat.name)}</div>
       <div class="stars">${'★'.repeat(cat.stars)}${'☆'.repeat(5-cat.stars)}</div>
     `;
-    if(rem>0){ card.onclick = ()=> cat.mode==='speed' ? openSpeedRound(cat.id, 'solo') : openQuestion(cat.id, 'solo'); }
+    if(rem>0){ card.onclick = ()=> cat.mode==='timer' ? openTimerGame(cat.id, 'solo') : (cat.mode==='speed' ? openSpeedRound(cat.id, 'solo') : openQuestion(cat.id, 'solo')); }
     grid.appendChild(card);
   });
 }
@@ -701,6 +720,152 @@ function renderSpeedResultSolo(){
   document.getElementById('speedDoneBtn').onclick = ()=>{ renderSoloGame(); goto('screen-game-solo'); };
 }
 
+// ---------- TIMER GAME (10-second precision stop) ----------
+function timerContent(){ return document.getElementById('timerContent'); }
+let timerCtx = null;
+function openTimerGame(catId, mode){
+  timerCtx = { catId, mode, turn:null, teamADiff:null, teamBDiff:null, soloPlayers:[], soloDiffs:[] };
+  goto('screen-timer');
+  if(mode==='team'){ renderTimerReadyTeam('A'); }
+  else{ renderTimerPlayerPick(0); }
+}
+function renderTimerReadyTeam(teamKey){
+  timerCtx.turn = teamKey;
+  const cat = state.categories.find(c=>c.id===timerCtx.catId);
+  const teamName = teamKey==='A' ? state.teamA : state.teamB;
+  timerContent().innerHTML = `
+    <div class="q-card" style="text-align:center">
+      <div class="cat-tag">${cat.emoji} ${escapeHtml(cat.name)}</div>
+      <div class="q-text">${escapeHtml(teamName)} 대표 준비!<br>화면 숫자 안 보고 감으로 ${cat.target}초에 맞춰 눌러보세요</div>
+    </div>
+    <button class="big-btn" id="timerStartBtn">시작! ⏱️</button>
+  `;
+  document.getElementById('timerStartBtn').onclick = startTimerAttempt;
+}
+function renderTimerPlayerPick(slot){
+  const cat = state.categories.find(c=>c.id===timerCtx.catId);
+  timerContent().innerHTML = `
+    <div class="q-card" style="text-align:center">
+      <div class="cat-tag">${cat.emoji} ${escapeHtml(cat.name)}</div>
+      <div class="q-text">도전자 ${slot+1}번째를 골라주세요</div>
+    </div>
+    <div class="scorer-grid many" id="timerPlayerGrid"></div>
+  `;
+  const grid = document.getElementById('timerPlayerGrid');
+  state.participants.filter(n=>!timerCtx.soloPlayers.includes(n)).forEach(name=>{
+    const btn = document.createElement('button');
+    btn.className = 'scorer-btn';
+    btn.textContent = name;
+    btn.onclick = ()=>{ timerCtx.soloPlayers.push(name); renderTimerReadySolo(slot); };
+    grid.appendChild(btn);
+  });
+}
+function renderTimerReadySolo(slot){
+  const cat = state.categories.find(c=>c.id===timerCtx.catId);
+  const name = timerCtx.soloPlayers[slot];
+  timerContent().innerHTML = `
+    <div class="q-card" style="text-align:center">
+      <div class="cat-tag">${cat.emoji} ${escapeHtml(name)} 차례</div>
+      <div class="q-text">화면 숫자 안 보고 감으로 ${cat.target}초에 맞춰 눌러보세요</div>
+    </div>
+    <button class="big-btn" id="timerStartBtn">시작! ⏱️</button>
+  `;
+  timerCtx.turn = slot;
+  document.getElementById('timerStartBtn').onclick = startTimerAttempt;
+}
+function startTimerAttempt(){
+  const cat = state.categories.find(c=>c.id===timerCtx.catId);
+  timerContent().innerHTML = `
+    <div class="timer-wrap">
+      <div class="timer-pulse">⏱️</div>
+      <div style="font-size:18px;font-weight:700">측정 중... 숫자는 안 보여요!</div>
+      <div class="timer-hint">감으로 ${cat.target}초라고 생각될 때 아래를 누르세요</div>
+    </div>
+    <button class="big-btn" id="timerStopBtn">정지! 🛑</button>
+  `;
+  const startedAt = Date.now();
+  document.getElementById('timerStopBtn').onclick = ()=>{
+    const elapsed = (Date.now() - startedAt) / 1000;
+    finishTimerAttempt(elapsed);
+  };
+}
+function finishTimerAttempt(elapsed){
+  const cat = state.categories.find(c=>c.id===timerCtx.catId);
+  const diff = Math.abs(elapsed - cat.target);
+  timerContent().innerHTML = `
+    <div class="q-card" style="text-align:center">
+      <div class="cat-tag">${cat.emoji} 결과</div>
+      <div class="timer-result-num">${elapsed.toFixed(2)}초</div>
+      <div class="timer-diff">목표 ${cat.target}초와의 차이: ${diff.toFixed(2)}초</div>
+    </div>
+    <button class="big-btn" id="timerNextBtn">다음</button>
+  `;
+  document.getElementById('timerNextBtn').onclick = ()=>{
+    if(timerCtx.mode==='team'){
+      if(timerCtx.turn==='A'){ timerCtx.teamADiff = diff; renderTimerReadyTeam('B'); }
+      else{ timerCtx.teamBDiff = diff; renderTimerResultTeam(); }
+    }else{
+      timerCtx.soloDiffs.push(diff);
+      if(timerCtx.soloPlayers.length < 2){ renderTimerPlayerPick(1); }
+      else{ renderTimerResultSolo(); }
+    }
+  };
+}
+function renderTimerResultTeam(){
+  const cat = state.categories.find(c=>c.id===timerCtx.catId);
+  let winner = null;
+  if(timerCtx.teamADiff < timerCtx.teamBDiff) winner='A';
+  else if(timerCtx.teamBDiff < timerCtx.teamADiff) winner='B';
+  timerContent().innerHTML = `
+    <div class="q-card" style="text-align:center">
+      <div class="cat-tag">${cat.emoji} 최종 결과</div>
+      <div class="q-text">${escapeHtml(state.teamA)}: 오차 ${timerCtx.teamADiff.toFixed(2)}초<br>${escapeHtml(state.teamB)}: 오차 ${timerCtx.teamBDiff.toFixed(2)}초</div>
+      ${winner ? `<div class="a-text">🎉 ${escapeHtml(winner==='A'?state.teamA:state.teamB)} 승리!</div>` : `<div class="a-text">무승부! 직접 판정해주세요</div>`}
+    </div>
+    ${winner
+      ? `<button class="big-btn" id="timerConfirmBtn">점수 반영하고 돌아가기</button>`
+      : `<div class="scorer-grid two">
+           <button class="scorer-btn teamA" id="timerTieA">${escapeHtml(state.teamA)} 승리로</button>
+           <button class="scorer-btn teamB" id="timerTieB">${escapeHtml(state.teamB)} 승리로</button>
+         </div>`}
+  `;
+  if(winner){
+    document.getElementById('timerConfirmBtn').onclick = ()=>{
+      state.teamScore[winner] += 1; save(); renderTeamGame(); goto('screen-game-team');
+    };
+  }else{
+    document.getElementById('timerTieA').onclick = ()=>{ state.teamScore.A+=1; save(); renderTeamGame(); goto('screen-game-team'); };
+    document.getElementById('timerTieB').onclick = ()=>{ state.teamScore.B+=1; save(); renderTeamGame(); goto('screen-game-team'); };
+  }
+}
+function renderTimerResultSolo(){
+  const cat = state.categories.find(c=>c.id===timerCtx.catId);
+  const [p1, p2] = timerCtx.soloPlayers;
+  const [d1, d2] = timerCtx.soloDiffs;
+  let winner = null;
+  if(d1 < d2) winner = p1;
+  else if(d2 < d1) winner = p2;
+  timerContent().innerHTML = `
+    <div class="q-card" style="text-align:center">
+      <div class="cat-tag">${cat.emoji} 최종 결과</div>
+      <div class="q-text">${escapeHtml(p1)}: 오차 ${d1.toFixed(2)}초<br>${escapeHtml(p2)}: 오차 ${d2.toFixed(2)}초</div>
+      ${winner ? `<div class="a-text">🎉 ${escapeHtml(winner)} 승리!</div>` : `<div class="a-text">무승부! 직접 판정해주세요</div>`}
+    </div>
+    ${winner
+      ? `<button class="big-btn" id="timerSoloConfirmBtn">점수 반영하고 돌아가기</button>`
+      : `<div class="scorer-grid two">
+           <button class="scorer-btn teamA" id="timerSoloTieA">${escapeHtml(p1)} 승리로</button>
+           <button class="scorer-btn teamB" id="timerSoloTieB">${escapeHtml(p2)} 승리로</button>
+         </div>`}
+  `;
+  const award = (name)=>{ state.soloScores[name] = (state.soloScores[name]||0) + 1; save(); renderSoloGame(); goto('screen-game-solo'); };
+  if(winner){ document.getElementById('timerSoloConfirmBtn').onclick = ()=> award(winner); }
+  else{
+    document.getElementById('timerSoloTieA').onclick = ()=> award(p1);
+    document.getElementById('timerSoloTieB').onclick = ()=> award(p2);
+  }
+}
+
 // ---------- MANAGE CATEGORIES ----------
 function renderManageList(){
   const wrap = document.getElementById('manageCatList');
@@ -708,14 +873,18 @@ function renderManageList(){
   state.categories.forEach(cat=>{
     const item = document.createElement('div');
     item.className = 'cat-manage-item';
-    const count = cat.mode==='speed' ? (cat.photos?cat.photos.length:0)+'장 등록됨' : cat.questions.length+'문제 등록됨';
+    const count = cat.mode==='timer' ? '등록 불필요 (게임 방식)' : cat.mode==='speed' ? (cat.photos?cat.photos.length:0)+'장 등록됨' : cat.questions.length+'문제 등록됨';
     item.innerHTML = `<div class="head"><b>${cat.emoji} ${escapeHtml(cat.name)}</b><span>${count}</span></div>
       <div style="color:var(--muted);font-size:13px;margin-top:4px">${escapeHtml(cat.desc)} · ${'★'.repeat(cat.stars)}</div>`;
-    item.onclick = ()=>{
-      state.manageCatId = cat.id; save();
-      if(cat.mode==='speed'){ renderManagePhotos(); goto('screen-manage-photos'); }
-      else{ renderManageCat(); goto('screen-manage-cat'); }
-    };
+    if(cat.mode!=='timer'){
+      item.onclick = ()=>{
+        state.manageCatId = cat.id; save();
+        if(cat.mode==='speed'){ renderManagePhotos(); goto('screen-manage-photos'); }
+        else{ renderManageCat(); goto('screen-manage-cat'); }
+      };
+    } else {
+      item.style.opacity = '0.7';
+    }
     wrap.appendChild(item);
   });
 }
