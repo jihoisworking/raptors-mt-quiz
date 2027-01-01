@@ -99,6 +99,12 @@
   textarea{background:#111;border:1px solid var(--line);color:var(--text);border-radius:10px;padding:12px 14px;font-size:15px;width:100%;font-family:inherit;resize:vertical;min-height:52px}
   label.f-label{font-size:13px;color:var(--muted);display:block;margin:10px 0 6px 0}
 
+  .speed-photo-wrap{background:var(--panel);border:2px solid var(--red);border-radius:18px;padding:14px;margin-bottom:18px;text-align:center}
+  .speed-photo-wrap img{max-width:100%;max-height:380px;border-radius:12px}
+  .speed-timer{text-align:center;margin-bottom:10px;font-size:22px;font-weight:900;color:var(--gold);font-family:'Black Han Sans','Noto Sans KR',sans-serif}
+  .speed-turn-label{text-align:center;margin-bottom:16px;font-size:17px;font-weight:700}
+  .peek-btn{width:100%;background:none;border:1px dashed var(--line);color:var(--muted);border-radius:12px;padding:10px;font-size:13px;cursor:pointer;margin-top:8px}
+
   .winner-overlay{position:fixed;inset:0;background:rgba(0,0,0,.88);display:flex;align-items:center;justify-content:center;z-index:50;flex-direction:column;gap:18px;padding:24px;text-align:center}
   .winner-overlay .big{font-size:48px;font-family:'Black Han Sans','Noto Sans KR',sans-serif;color:var(--red)}
   .winner-overlay .sub{color:var(--muted);font-size:16px}
@@ -184,9 +190,23 @@
     <button class="skip-btn" id="skipBtn">무효 / 정답자 없음 (점수 없이 돌아가기)</button>
   </div>
 
+  <!-- SPEED ROUND (photo-based, team vs team or solo turn) -->
+  <div class="screen" id="screen-speed">
+    <div id="speedContent"></div>
+  </div>
+
   <!-- MANAGE CATEGORIES -->
   <div class="screen" id="screen-manage">
     <div id="manageCatList"></div>
+  </div>
+
+  <!-- MANAGE PHOTOS (for speed-round categories) -->
+  <div class="screen" id="screen-manage-photos">
+    <div class="card">
+      <h3 id="managePhotoTitle"></h3>
+      <div style="color:var(--muted);font-size:13px">사진마다 정답(이름)을 적어두면, 진행 중 "진행자용 정답 보기"로 확인할 수 있어요. 비워두면 진행자가 직접 기억해서 판정하면 돼요.</div>
+    </div>
+    <div id="photoList"></div>
   </div>
 
   <!-- MANAGE ONE CATEGORY -->
@@ -231,7 +251,27 @@ const DEFAULT_CATEGORIES = [
     {q:'산타클로스', a:'산타클로스'},
     {q:'고속도로 휴게소', a:'고속도로 휴게소'},
   ]},
-  {id:'c4', emoji:'🏈', name:'플래그 좀 하나?', stars:4, desc:'플래그풋볼 인물 퀴즈', questions:[]},
+  {id:'c4', emoji:'🏈', name:'플래그 좀 하나?', stars:4, desc:'플래그풋볼 인물 퀴즈 (팀 전체, 30초 스피드 라운드)', mode:'speed', questions:[], photos:[
+    {img:'images/flag/01.png', name:''},
+    {img:'images/flag/02.webp', name:''},
+    {img:'images/flag/03.jpg', name:''},
+    {img:'images/flag/04.jpg', name:''},
+    {img:'images/flag/05.jpg', name:''},
+    {img:'images/flag/06.jpg', name:''},
+    {img:'images/flag/07.jpg', name:''},
+    {img:'images/flag/08.webp', name:''},
+    {img:'images/flag/09.png', name:''},
+    {img:'images/flag/10.jpg', name:''},
+    {img:'images/flag/11.jpg', name:''},
+    {img:'images/flag/12.jpg', name:''},
+    {img:'images/flag/13.jpg', name:''},
+    {img:'images/flag/14.png', name:''},
+    {img:'images/flag/15.jpg', name:''},
+    {img:'images/flag/16.png', name:''},
+    {img:'images/flag/17.png', name:''},
+    {img:'images/flag/18.jpg', name:''},
+    {img:'images/flag/19.jpg', name:''},
+  ]},
   {id:'c5', emoji:'🎧', name:'일할때 이어폰낌', stars:1, desc:'노래 2초 듣고 제목 맞추기', questions:[]},
   {id:'c6', emoji:'🎬', name:'내가 우리팀 아이돌', stars:3, desc:'몸으로 설명해 영화 제목 맞추기', questions:[]},
   {id:'c7', emoji:'⏱️', name:'인간 시계', stars:4, desc:'폰 타이머 10초 맞추기', questions:[]},
@@ -275,8 +315,10 @@ function titleFor(id){
     'screen-game-team':(state.teamA||'팀A')+' vs '+(state.teamB||'팀B'),
     'screen-game-solo':'개인전 진행중',
     'screen-question':'문제',
+    'screen-speed':'스피드 라운드',
     'screen-manage':'카테고리별 퀴즈 관리',
     'screen-manage-cat':'문제 관리',
+    'screen-manage-photos':'사진 정답 관리',
   };
   document.getElementById('pageTitle').textContent = map[id] || '팀게임 스코어보드';
 }
@@ -365,7 +407,8 @@ function renderTeamScoreBar(){
 }
 function remainingCount(cat){
   const asked = state.askedQ[cat.id] || [];
-  return cat.questions.length - asked.length;
+  const total = cat.mode==='speed' ? (cat.photos ? cat.photos.length : 0) : cat.questions.length;
+  return total - asked.length;
 }
 function renderTeamGame(){
   renderTeamScoreBar();
@@ -376,12 +419,12 @@ function renderTeamGame(){
     const card = document.createElement('div');
     card.className = 'cat-card' + (rem<=0 ? ' empty' : '');
     card.innerHTML = `
-      <div class="count">${rem<=0 ? '완료' : rem+'문제'}</div>
+      <div class="count">${rem<=0 ? '완료' : rem+(cat.mode==='speed'?'장':'문제')}</div>
       <div class="emoji">${cat.emoji}</div>
       <div class="name">${escapeHtml(cat.name)}</div>
       <div class="stars">${'★'.repeat(cat.stars)}${'☆'.repeat(5-cat.stars)}</div>
     `;
-    if(rem>0){ card.onclick = ()=> openQuestion(cat.id, 'team'); }
+    if(rem>0){ card.onclick = ()=> cat.mode==='speed' ? openSpeedRound(cat.id, 'team') : openQuestion(cat.id, 'team'); }
     grid.appendChild(card);
   });
 }
@@ -403,12 +446,12 @@ function renderSoloGame(){
     const card = document.createElement('div');
     card.className = 'cat-card' + (rem<=0 ? ' empty' : '');
     card.innerHTML = `
-      <div class="count">${rem<=0 ? '완료' : rem+'문제'}</div>
+      <div class="count">${rem<=0 ? '완료' : rem+(cat.mode==='speed'?'장':'문제')}</div>
       <div class="emoji">${cat.emoji}</div>
       <div class="name">${escapeHtml(cat.name)}</div>
       <div class="stars">${'★'.repeat(cat.stars)}${'☆'.repeat(5-cat.stars)}</div>
     `;
-    if(rem>0){ card.onclick = ()=> openQuestion(cat.id, 'solo'); }
+    if(rem>0){ card.onclick = ()=> cat.mode==='speed' ? openSpeedRound(cat.id, 'solo') : openQuestion(cat.id, 'solo'); }
     grid.appendChild(card);
   });
 }
@@ -489,6 +532,156 @@ function backToGameScreen(){
   }
 }
 
+// ---------- SPEED ROUND (photo quiz, 30s turns) ----------
+let speedCtx = null;
+function shuffle(arr){
+  for(let i=arr.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [arr[i],arr[j]]=[arr[j],arr[i]]; }
+  return arr;
+}
+function openSpeedRound(catId, mode){
+  const cat = state.categories.find(c=>c.id===catId);
+  const asked = state.askedQ[catId] || [];
+  const available = shuffle(cat.photos.map((p,i)=>i).filter(i=>!asked.includes(i)));
+  if(available.length===0){ alert('이 카테고리는 등록된 사진을 모두 사용했어요.'); return; }
+  speedCtx = {catId, mode, available, usedThisRound:[], teamACount:0, teamBCount:0, roundCorrect:0, timeLeft:30, timerHandle:null, turn:null, soloPlayer:null};
+  if(mode==='team'){ renderSpeedReadyTeam('A'); }
+  else{ renderSpeedPlayerPick(); }
+  goto('screen-speed');
+}
+function speedContent(){ return document.getElementById('speedContent'); }
+function renderSpeedReadyTeam(teamKey){
+  speedCtx.turn = teamKey;
+  const teamName = teamKey==='A' ? state.teamA : state.teamB;
+  speedContent().innerHTML = `
+    <div class="q-card" style="text-align:center">
+      <div class="cat-tag">🏈 플래그 좀 하나? · 스피드 라운드</div>
+      <div class="q-text">${escapeHtml(teamName)} 차례!<br>30초 동안 사진 속 인물을 최대한 많이 맞혀보세요</div>
+    </div>
+    <button class="big-btn" id="speedStartBtn">시작! ⏱️</button>
+  `;
+  document.getElementById('speedStartBtn').onclick = startSpeedTimer;
+}
+function renderSpeedPlayerPick(){
+  speedContent().innerHTML = `
+    <div class="q-card" style="text-align:center">
+      <div class="cat-tag">🏈 플래그 좀 하나? · 스피드 라운드</div>
+      <div class="q-text">누가 도전하나요?</div>
+    </div>
+    <div class="scorer-grid many" id="speedPlayerGrid"></div>
+  `;
+  const grid = document.getElementById('speedPlayerGrid');
+  state.participants.forEach(name=>{
+    const btn = document.createElement('button');
+    btn.className = 'scorer-btn';
+    btn.textContent = name;
+    btn.onclick = ()=>{ speedCtx.soloPlayer = name; speedCtx.turn='solo'; renderSpeedReadySolo(); };
+    grid.appendChild(btn);
+  });
+}
+function renderSpeedReadySolo(){
+  speedContent().innerHTML = `
+    <div class="q-card" style="text-align:center">
+      <div class="cat-tag">🏈 ${escapeHtml(speedCtx.soloPlayer)} 차례</div>
+      <div class="q-text">30초 동안 사진 속 인물을 최대한 많이 맞혀보세요</div>
+    </div>
+    <button class="big-btn" id="speedStartBtn">시작! ⏱️</button>
+  `;
+  document.getElementById('speedStartBtn').onclick = startSpeedTimer;
+}
+function startSpeedTimer(){
+  speedCtx.timeLeft = 30;
+  speedCtx.roundCorrect = 0;
+  nextSpeedPhoto();
+  speedCtx.timerHandle = setInterval(()=>{
+    speedCtx.timeLeft--;
+    const t = document.getElementById('speedTimer');
+    if(t) t.textContent = '⏱️ '+speedCtx.timeLeft+'초';
+    if(speedCtx.timeLeft<=0){ endSpeedTurn(); }
+  }, 1000);
+}
+function nextSpeedPhoto(){
+  if(speedCtx.available.length===0){ endSpeedTurn(); return; }
+  speedCtx.currentPhotoIdx = speedCtx.available.shift();
+  renderSpeedPlaying();
+}
+function renderSpeedPlaying(){
+  const cat = state.categories.find(c=>c.id===speedCtx.catId);
+  const photo = cat.photos[speedCtx.currentPhotoIdx];
+  const turnLabel = speedCtx.turn==='solo' ? speedCtx.soloPlayer : (speedCtx.turn==='A' ? state.teamA : state.teamB);
+  speedContent().innerHTML = `
+    <div class="speed-timer" id="speedTimer">⏱️ ${speedCtx.timeLeft}초</div>
+    <div class="speed-turn-label">${escapeHtml(turnLabel)} · 맞힌 개수: <span id="speedCount">${speedCtx.roundCorrect}</span></div>
+    <div class="speed-photo-wrap"><img src="${photo.img}" alt="인물 사진"></div>
+    <div class="scorer-grid two">
+      <button class="scorer-btn teamA" id="speedCorrectBtn">정답! ✅</button>
+      <button class="scorer-btn teamB" id="speedSkipBtn">스킵 ➡️</button>
+    </div>
+    ${photo.name ? `<button class="peek-btn" id="speedPeekBtn">진행자용 정답 보기 👀</button><div class="a-text hidden" id="speedPeekAnswer" style="text-align:center;margin-top:8px">정답: ${escapeHtml(photo.name)}</div>` : ''}
+  `;
+  document.getElementById('speedCorrectBtn').onclick = ()=>{
+    speedCtx.roundCorrect++;
+    speedCtx.usedThisRound.push(speedCtx.currentPhotoIdx);
+    nextSpeedPhoto();
+  };
+  document.getElementById('speedSkipBtn').onclick = ()=>{
+    speedCtx.usedThisRound.push(speedCtx.currentPhotoIdx);
+    nextSpeedPhoto();
+  };
+  const peekBtn = document.getElementById('speedPeekBtn');
+  if(peekBtn){ peekBtn.onclick = ()=> document.getElementById('speedPeekAnswer').classList.remove('hidden'); }
+}
+function endSpeedTurn(){
+  if(speedCtx.timerHandle){ clearInterval(speedCtx.timerHandle); speedCtx.timerHandle=null; }
+  if(!state.askedQ[speedCtx.catId]) state.askedQ[speedCtx.catId] = [];
+  state.askedQ[speedCtx.catId].push(...speedCtx.usedThisRound);
+  speedCtx.usedThisRound = [];
+  save();
+  if(speedCtx.mode==='team'){
+    if(speedCtx.turn==='A'){ speedCtx.teamACount = speedCtx.roundCorrect; renderSpeedReadyTeam('B'); }
+    else{ speedCtx.teamBCount = speedCtx.roundCorrect; renderSpeedResultTeam(); }
+  }else{
+    state.soloScores[speedCtx.soloPlayer] = (state.soloScores[speedCtx.soloPlayer]||0) + speedCtx.roundCorrect;
+    save();
+    renderSpeedResultSolo();
+  }
+}
+function renderSpeedResultTeam(){
+  let winner = null;
+  if(speedCtx.teamACount > speedCtx.teamBCount) winner='A';
+  else if(speedCtx.teamBCount > speedCtx.teamACount) winner='B';
+  speedContent().innerHTML = `
+    <div class="q-card" style="text-align:center">
+      <div class="cat-tag">🏈 결과</div>
+      <div class="q-text">${escapeHtml(state.teamA)}: ${speedCtx.teamACount}개<br>${escapeHtml(state.teamB)}: ${speedCtx.teamBCount}개</div>
+      ${winner ? `<div class="a-text">🎉 ${escapeHtml(winner==='A'?state.teamA:state.teamB)} 승리!</div>` : `<div class="a-text">무승부! 직접 판정해주세요</div>`}
+    </div>
+    ${winner
+      ? `<button class="big-btn" id="speedConfirmBtn">점수 반영하고 돌아가기</button>`
+      : `<div class="scorer-grid two">
+           <button class="scorer-btn teamA" id="tieA">${escapeHtml(state.teamA)} 승리로</button>
+           <button class="scorer-btn teamB" id="tieB">${escapeHtml(state.teamB)} 승리로</button>
+         </div>`}
+  `;
+  if(winner){
+    document.getElementById('speedConfirmBtn').onclick = ()=>{
+      state.teamScore[winner] += 1; save(); renderTeamGame(); goto('screen-game-team');
+    };
+  }else{
+    document.getElementById('tieA').onclick = ()=>{ state.teamScore.A+=1; save(); renderTeamGame(); goto('screen-game-team'); };
+    document.getElementById('tieB').onclick = ()=>{ state.teamScore.B+=1; save(); renderTeamGame(); goto('screen-game-team'); };
+  }
+}
+function renderSpeedResultSolo(){
+  speedContent().innerHTML = `
+    <div class="q-card" style="text-align:center">
+      <div class="cat-tag">🏈 결과</div>
+      <div class="q-text">${escapeHtml(speedCtx.soloPlayer)}: ${speedCtx.roundCorrect}개 맞힘!<br>점수에 반영됐어요</div>
+    </div>
+    <button class="big-btn" id="speedDoneBtn">돌아가기</button>
+  `;
+  document.getElementById('speedDoneBtn').onclick = ()=>{ renderSoloGame(); goto('screen-game-solo'); };
+}
+
 // ---------- MANAGE CATEGORIES ----------
 function renderManageList(){
   const wrap = document.getElementById('manageCatList');
@@ -496,9 +689,38 @@ function renderManageList(){
   state.categories.forEach(cat=>{
     const item = document.createElement('div');
     item.className = 'cat-manage-item';
-    item.innerHTML = `<div class="head"><b>${cat.emoji} ${escapeHtml(cat.name)}</b><span>${cat.questions.length}문제 등록됨</span></div>
+    const count = cat.mode==='speed' ? (cat.photos?cat.photos.length:0)+'장 등록됨' : cat.questions.length+'문제 등록됨';
+    item.innerHTML = `<div class="head"><b>${cat.emoji} ${escapeHtml(cat.name)}</b><span>${count}</span></div>
       <div style="color:var(--muted);font-size:13px;margin-top:4px">${escapeHtml(cat.desc)} · ${'★'.repeat(cat.stars)}</div>`;
-    item.onclick = ()=>{ state.manageCatId = cat.id; save(); renderManageCat(); goto('screen-manage-cat'); };
+    item.onclick = ()=>{
+      state.manageCatId = cat.id; save();
+      if(cat.mode==='speed'){ renderManagePhotos(); goto('screen-manage-photos'); }
+      else{ renderManageCat(); goto('screen-manage-cat'); }
+    };
+    wrap.appendChild(item);
+  });
+}
+function renderManagePhotos(){
+  const cat = state.categories.find(c=>c.id===state.manageCatId);
+  document.getElementById('managePhotoTitle').textContent = cat.emoji+' '+cat.name+' 사진 정답 관리';
+  const wrap = document.getElementById('photoList');
+  wrap.innerHTML = '';
+  cat.photos.forEach((photo, i)=>{
+    const item = document.createElement('div');
+    item.className = 'qa-item';
+    item.innerHTML = `
+      <div style="display:flex;gap:12px;align-items:center">
+        <img src="${photo.img}" style="width:70px;height:70px;object-fit:cover;border-radius:8px;flex-shrink:0">
+        <div style="flex:1">
+          <label class="f-label" style="margin:0 0 4px 0">사진 ${i+1} 정답(이름)</label>
+          <input type="text" value="${photo.name ? photo.name.replace(/"/g,'&quot;') : ''}" placeholder="이름 입력" data-idx="${i}">
+        </div>
+      </div>
+    `;
+    item.querySelector('input').addEventListener('change', e=>{
+      cat.photos[i].name = e.target.value.trim();
+      save();
+    });
     wrap.appendChild(item);
   });
 }
